@@ -1,10 +1,4 @@
-import {
-  useState,
-  useEffect,
-  useCallback,
-  useRef,
-  type CSSProperties,
-} from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { initializeApp, getApps } from "firebase/app";
 import { getDatabase, ref, onValue, push, set, get } from "firebase/database";
 import {
@@ -25,8 +19,10 @@ import {
   EmailAuthProvider,
   reauthenticateWithCredential,
   updatePassword,
+  sendPasswordResetEmail,
 } from "firebase/auth";
 
+// ─── Types ────────────────────────────────────────────────────────────────────
 type Dish = {
   id: string;
   available?: boolean;
@@ -54,10 +50,7 @@ type OrderItem = {
   payments?: string;
   comment?: string;
   paymentStatus?: string;
-  items?: {
-    dishes?: any[];
-    [key: string]: any;
-  };
+  items?: { dishes?: any[]; [key: string]: any; };
   [key: string]: any;
 };
 
@@ -129,7 +122,6 @@ const CATEGORIES = [
 const MENU_SEED = [
   {
     name: "Хинкали с мясом",
-    nameGe: "ხინკალი",
     category: "Хинкали",
     price: 490,
     emoji: "🥟",
@@ -140,7 +132,6 @@ const MENU_SEED = [
   },
   {
     name: "Хинкали грибные",
-    nameGe: "სოკოს ხინკალი",
     category: "Хинкали",
     price: 450,
     emoji: "🥟",
@@ -151,7 +142,6 @@ const MENU_SEED = [
   },
   {
     name: "Хинкали с сыром",
-    nameGe: "ყველის ხინკალი",
     category: "Хинкали",
     price: 450,
     emoji: "🥟",
@@ -162,7 +152,6 @@ const MENU_SEED = [
   },
   {
     name: "Хачапури по-аджарски",
-    nameGe: "აჭარული",
     category: "Хачапури",
     price: 2700,
     emoji: "🫓",
@@ -173,7 +162,6 @@ const MENU_SEED = [
   },
   {
     name: "Хачапури имеретинский",
-    nameGe: "იმერული",
     category: "Хачапури",
     price: 2200,
     emoji: "🫓",
@@ -184,7 +172,6 @@ const MENU_SEED = [
   },
   {
     name: "Хачапури мегрельский",
-    nameGe: "მეგრული",
     category: "Хачапури",
     price: 2500,
     emoji: "🫓",
@@ -195,7 +182,6 @@ const MENU_SEED = [
   },
   {
     name: "Мцвади",
-    nameGe: "მწვადი",
     category: "Мясо",
     price: 4300,
     emoji: "🍢",
@@ -206,7 +192,6 @@ const MENU_SEED = [
   },
   {
     name: "Чакапули",
-    nameGe: "ჩაქაფული",
     category: "Мясо",
     price: 3800,
     emoji: "🍲",
@@ -216,7 +201,6 @@ const MENU_SEED = [
   },
   {
     name: "Сациви",
-    nameGe: "საცივი",
     category: "Мясо",
     price: 3200,
     emoji: "🍗",
@@ -227,7 +211,6 @@ const MENU_SEED = [
   },
   {
     name: "Пхали ассорти",
-    nameGe: "ფხალი",
     category: "Закуски",
     price: 2100,
     emoji: "🥗",
@@ -239,7 +222,6 @@ const MENU_SEED = [
   },
   {
     name: "Аджапсандали",
-    nameGe: "აჯაფსანდალი",
     category: "Закуски",
     price: 1900,
     emoji: "🫛",
@@ -251,7 +233,6 @@ const MENU_SEED = [
   },
   {
     name: "Бадриджани",
-    nameGe: "ბადრიჯანი",
     category: "Закуски",
     price: 2000,
     emoji: "🍆",
@@ -262,7 +243,6 @@ const MENU_SEED = [
   },
   {
     name: "Харчо",
-    nameGe: "ხარჩო",
     category: "Супы",
     price: 2300,
     emoji: "🍜",
@@ -274,7 +254,6 @@ const MENU_SEED = [
   },
   {
     name: "Чихиртма",
-    nameGe: "ჩიხირთმა",
     category: "Супы",
     price: 2200,
     emoji: "🍲",
@@ -284,7 +263,6 @@ const MENU_SEED = [
   },
   {
     name: "Вино Саперави",
-    nameGe: "საფერავი",
     category: "Напитки",
     price: 3200,
     emoji: "🍷",
@@ -294,7 +272,6 @@ const MENU_SEED = [
   },
   {
     name: "Лимонад домашний",
-    nameGe: "ლიმონათი",
     category: "Напитки",
     price: 1200,
     emoji: "🥤",
@@ -305,7 +282,6 @@ const MENU_SEED = [
   },
   {
     name: "Боржоми",
-    nameGe: "ბორჯომი",
     category: "Напитки",
     price: 990,
     emoji: "💧",
@@ -321,32 +297,24 @@ const MENU_SEED = [
 // ═══════════════════════════════════════════════════════════════════════════════
 
 class BasePaymentStrategy {
-  options: Record<string, any>;
-
-    getQrUrl(_amount: number) {
-      return "";
-  }   
-
+  options: Record<string, any> = {};
+  getQrUrl(_amount: number): string { return ""; }
   constructor(options: Record<string, any> = {}) {
     if (new.target === BasePaymentStrategy) {
       throw new Error("BasePaymentStrategy — абстрактный класс");
     }
     this.options = options;
   }
-
-  getLabel(): string {
+  getLabel() {
     throw new Error("getLabel() не реализован");
   }
-
-  getDescription(): string {
+  getDescription() {
     return "";
   }
-
-  canProceedDirectly(): boolean {
+  canProceedDirectly() {
     return true;
   }
-
-  async pay(_context: any) {
+  async pay(context) {
     throw new Error("pay() не реализован");
   }
 }
@@ -437,23 +405,19 @@ class StripePaymentStrategy extends BasePaymentStrategy {
 // ─── Реестр ───────────────────────────────────────────────────────────────────
 class PaymentRegistry {
   _registry: Map<string, BasePaymentStrategy>;
-
   constructor() {
     this._registry = new Map();
   }
-
-  register(key: string, strategy: BasePaymentStrategy) {
+  register(key, strategy) {
     this._registry.set(key, strategy);
     return this;
   }
-
-  get(key: string) {
+  get(key) {
     const s = this._registry.get(key);
     if (!s) throw new Error(`Стратегия "${key}" не найдена`);
     return s;
   }
-
-  getOptions(): Array<{ key: string; label: string; description: string }> {
+  getOptions() {
     return Array.from(this._registry.entries()).map(([key, s]) => ({
       key,
       label: s.getLabel(),
@@ -470,16 +434,13 @@ const paymentRegistry = new PaymentRegistry()
 
 class PaymentService {
   registry: PaymentRegistry;
-
   constructor(registry: PaymentRegistry) {
     this.registry = registry;
   }
-
-  async process(paymentKey: string, context: any) {
+  async process(paymentKey, context) {
     const strategy = this.registry.get(paymentKey);
     await strategy.pay(context);
   }
-
   getOptions() {
     return this.registry.getOptions();
   }
@@ -937,14 +898,7 @@ function phoneToEmail(phone) {
 }
 
 // ─── Сохраняем профиль пользователя в Firebase Realtime DB ────────────────────
-async function saveUserProfile(
-  user: any,
-  extraData: {
-    phone?: string;
-    displayName?: string;
-    provider?: string;
-  } = {}
-) {
+async function saveUserProfile(user: any, extraData: { phone?: string; displayName?: string; provider?: string } = {}) {
   try {
     const userRef = ref(db, `users/${user.uid}`);
     const snap = await get(userRef);
@@ -973,24 +927,22 @@ async function saveUserProfile(
 }
 
 // ─── Ищем пользователя по номеру телефона в БД ────────────────────────────────
-async function findUserByPhone(phone: string) {
+async function findUserByPhone(phone) {
   const digits = phone.replace(/\D/g, "");
   const usersRef = ref(db, "users");
   const snap = await get(usersRef);
   if (!snap.exists()) return null;
-
-  const users = snap.val() as Record<string, { phone?: string; [key: string]: any }>;
-
+  const users = snap.val() as Record<string, any>;
   return (
     Object.values(users).find(
-      (u) => u.phone && u.phone.replace(/\D/g, "") === digits
+      (u: any) => u.phone && u.phone.replace(/\D/g, "") === digits
     ) || null
   );
 }
 
 // ─── Auth Modal ───────────────────────────────────────────────────────────────
 // ─── Shared Auth Styles ───────────────────────────────────────────────────────
-const authInputStyle: CSSProperties = {
+const authInputStyle: React.CSSProperties = {
   background: "#fafafa",
   border: "1px solid #e8ddd0",
   color: "#1a0a00",
@@ -1002,7 +954,7 @@ const authInputStyle: CSSProperties = {
   width: "100%",
   boxSizing: "border-box",
 };
-const authLabelStyle = {
+const authLabelStyle: React.CSSProperties = {
   fontSize: 9,
   letterSpacing: 2,
   textTransform: "uppercase",
@@ -1073,7 +1025,7 @@ function AuthErrorBox({ error }) {
 function PasswordInput({
   value,
   onChange,
-  placeholder,
+  placeholder = "••••••••",
   show,
   onToggle,
   onEnter,
@@ -1242,57 +1194,33 @@ function AuthModal({ onClose, toast }) {
     }
   };
 
-  // ── Смена пароля: старый пароль → новый пароль (без SMS!) ─────────────────
+  // ── Восстановление пароля: отправляем email на fake-email по номеру ──────────
   const handleChangePassword = async () => {
     if (phone.replace(/\D/g, "").length < 11) {
       setError("Введи номер в формате +7XXXXXXXXXX");
-      return;
-    }
-    if (!oldPass) {
-      setError("Введи текущий пароль");
-      return;
-    }
-    if (newPass.length < 6) {
-      setError("Новый пароль минимум 6 символов");
-      return;
-    }
-    if (newPass !== newPass2) {
-      setError("Новые пароли не совпадают");
-      return;
-    }
-    if (oldPass === newPass) {
-      setError("Новый пароль совпадает со старым");
       return;
     }
     setLoading(true);
     setError("");
     try {
       const email = phoneToEmail(phone);
-      // 1. Входим со старым паролем чтобы получить credential
-      const credential = EmailAuthProvider.credential(email, oldPass);
-      // 2. Re-authenticate
-      await reauthenticateWithCredential(
-        auth.currentUser ||
-          (
-            await signInWithEmailAndPassword(auth, email, oldPass)
-          ).user,
-        credential
-      );
-      // 3. Меняем пароль
-      await updatePassword(auth.currentUser, newPass);
-      await saveUserProfile(auth.currentUser, { phone, provider: "phone" });
-      toast("Пароль успешно изменён! 🇬🇪");
+      // Проверяем, есть ли аккаунт с таким номером
+      const existing = await findUserByPhone(phone);
+      if (!existing) {
+        setError("Аккаунт с таким номером не найден");
+        setLoading(false);
+        return;
+      }
+      // Отправляем письмо для сброса пароля
+      await sendPasswordResetEmail(auth, email);
+      toast("Инструкция по смене пароля отправлена 📧");
       onClose();
     } catch (e) {
       const msg =
-        e.code === "auth/invalid-credential" || e.code === "auth/wrong-password"
-          ? "Неверный текущий пароль"
-          : e.code === "auth/user-not-found"
+        e.code === "auth/user-not-found"
           ? "Аккаунт с таким номером не найден"
           : e.code === "auth/too-many-requests"
           ? "Слишком много попыток. Попробуй позже."
-          : e.code === "auth/requires-recent-login"
-          ? "Сначала войди в аккаунт заново"
           : e.message;
       setError(msg);
     } finally {
@@ -1547,7 +1475,7 @@ function AuthModal({ onClose, toast }) {
                 lineHeight: 1.6,
               }}
             >
-              Введи номер телефона, текущий пароль и новый пароль.
+              Введи номер телефона — мы отправим инструкцию по сбросу пароля.
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
               <label style={authLabelStyle}>Номер телефона</label>
@@ -1556,43 +1484,12 @@ function AuthModal({ onClose, toast }) {
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+77001234567"
                 style={authInputStyle}
-              />
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-              <label style={authLabelStyle}>Текущий пароль</label>
-              <PasswordInput
-                value={oldPass}
-                onChange={(e) => setOldPass(e.target.value)}
-                placeholder="Текущий пароль"
-                show={showOldPass}
-                onToggle={() => setShowOldPass(!showOldPass)}
-                onEnter={handleChangePassword}
-              />
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-              <label style={authLabelStyle}>Новый пароль</label>
-              <PasswordInput
-                value={newPass}
-                onChange={(e) => setNewPass(e.target.value)}
-                placeholder="Минимум 6 символов"
-                show={showNewPass}
-                onToggle={() => setShowNewPass(!showNewPass)}
-                onEnter={handleChangePassword}
-              />
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-              <label style={authLabelStyle}>Повторить новый пароль</label>
-              <PasswordInput
-                value={newPass2}
-                onChange={(e) => setNewPass2(e.target.value)}
-                show={showNewPass2}
-                onToggle={() => setShowNewPass2(!showNewPass2)}
-                onEnter={handleChangePassword}
+                onKeyDown={(e) => e.key === "Enter" && handleChangePassword()}
               />
             </div>
             {<AuthErrorBox error={error} />}
             <AuthPrimaryBtn
-              label={loading ? "Сохраняем..." : "Изменить пароль"}
+              label={loading ? "Отправляем..." : "Сбросить пароль"}
               onClick={handleChangePassword}
               disabled={loading}
             />
@@ -1852,7 +1749,7 @@ function HomePage({ onMenu, onLogin, user }) {
                   fontSize: 11,
                   letterSpacing: 3,
                   cursor: "pointer",
-                  textTransform: "uppercase",
+                  textTransform: "uppercase" as const,
                   fontWeight: 700,
                   borderRadius: 2,
                   background: "rgba(255,255,255,.08)",
@@ -2002,9 +1899,9 @@ function MenuPage({ user, onAddToCart, toast, onLogin }) {
       );
   }, [loading, data]);
 
-  const items: Dish[] = data
-    ? Object.entries(data as Record<string, any>)
-        .map(([id, v]) => ({ id, ...(v as Record<string, any>) } as Dish))
+  const items = data
+    ? Object.entries(data)
+        .map(([id, v]: [string, any]) => ({ id, ...v } as Dish))
         .filter((d) => d.available !== false)
     : [];
   const filtered =
@@ -2122,9 +2019,7 @@ function MenuPage({ user, onAddToCart, toast, onLogin }) {
                         position: "absolute",
                         inset: 0,
                       }}
-                      onError={(e) => {
-  e.currentTarget.style.display = "none";
-}}
+                      onError={(e) => ((e.target as HTMLImageElement).style.display = "none")}
                     />
                   ) : null}
                   {!dish.imageUrl && (
@@ -2256,19 +2151,7 @@ function MenuPage({ user, onAddToCart, toast, onLogin }) {
                       </div>
                     )}
                   </div>
-                  {dish.nameGe && (
-                    <div
-                      style={{
-                        fontFamily: "Georgia,serif",
-                        fontSize: 12,
-                        fontStyle: "italic",
-                        color: "#cc0000",
-                        marginBottom: 8,
-                      }}
-                    >
-                      {dish.nameGe}
-                    </div>
-                  )}
+
                   <div
                     style={{
                       fontSize: 12,
@@ -2368,30 +2251,72 @@ function MenuPage({ user, onAddToCart, toast, onLogin }) {
   );
 }
 
+// ─── Phone helpers ────────────────────────────────────────────────────────────
+function fmtPhone(raw: string): string {
+  const d = raw.replace(/\D/g, "").replace(/^(7|8)/, "").slice(0, 10);
+  let r = "+7";
+  if (d.length > 0) r += " " + d.slice(0, 3);
+  if (d.length > 3) r += " " + d.slice(3, 6);
+  if (d.length > 6) r += "-" + d.slice(6, 8);
+  if (d.length > 8) r += "-" + d.slice(8, 10);
+  return r;
+}
+function isPhoneOk(p: string) { return p.replace(/\D/g, "").length === 11; }
+
 // ─── CartPage ─────────────────────────────────────────────────────────────────
 function CartPage({ cart, setCart, toast, onOrderDone, user, onLogin }) {
   const [form, setForm] = useState({
     name: user?.displayName || "",
-    phone: user?.phoneNumber || "",
-    address: "",
+    phone: "+7",
+    street: "",
+    entrance: "",
+    flat: "",
+    floor: "",
     comment: "",
     payment: "cash",
   });
+  const [phoneError, setPhoneError] = useState("");
+  const [geoLoading, setGeoLoading] = useState(false);
+  const [geoDone, setGeoDone] = useState(false);
+  const [geoError, setGeoError] = useState("");
   const [showKaspi, setShowKaspi] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  // Для Stripe: показывать модалку редиректа
   const [showRedirectModal, setShowRedirectModal] = useState(false);
   const [redirectError, setRedirectError] = useState("");
-  // orderId заказа, который ждёт оплаты (для поллинга)
-  const [pendingOrderId, setPendingOrderId] = useState(null);
+  const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
 
   useEffect(() => {
-    setForm((f) => ({
-      ...f,
-      name: user?.displayName || f.name,
-      phone: user?.phoneNumber || f.phone,
-    }));
+    setForm((f) => ({ ...f, name: user?.displayName || f.name }));
   }, [user]);
+
+  const handleGeolocate = () => {
+    if (!navigator.geolocation) { setGeoError("Геолокация не поддерживается"); return; }
+    setGeoLoading(true); setGeoError(""); setGeoDone(false);
+    navigator.geolocation.getCurrentPosition(
+      async ({ coords: { latitude: lat, longitude: lon } }) => {
+        try {
+          const r = await fetch(
+            `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=ru`
+          );
+          const d = await r.json();
+          const road = d.street || d.locality || "";
+          const house = d.houseNumber || "";
+          const street = [road, house].filter(Boolean).join(", ") || `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+          setForm(f => ({ ...f, street }));
+          setGeoDone(true);
+        } catch {
+          setForm(f => ({ ...f, street: `${lat.toFixed(4)}, ${lon.toFixed(4)}` }));
+          setGeoDone(true);
+        }
+        setGeoLoading(false);
+      },
+      (err) => {
+        setGeoLoading(false);
+        setGeoError(err.code === 1 ? "Разрешите геолокацию в браузере" : "Не удалось определить местоположение");
+      },
+      { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 }
+    );
+  };
 
   // Проверяем: вернулся ли пользователь после оплаты Stripe
   useEffect(() => {
@@ -2436,7 +2361,8 @@ function CartPage({ cart, setCart, toast, onOrderDone, user, onLogin }) {
       )
     );
   const remove = (idx) => setCart((prev) => prev.filter((_, i) => i !== idx));
-  const f = (k) => (e) => setForm((p) => ({ ...p, [k]: e.target.value }));
+  // form field handler - kept for payment select
+  const f = (k: string) => (e: React.ChangeEvent<HTMLSelectElement>) => setForm((p) => ({ ...p, [k]: e.target.value }));
 
   /**
    * Сохраняет заказ в Firebase.
@@ -2447,11 +2373,18 @@ function CartPage({ cart, setCart, toast, onOrderDone, user, onLogin }) {
     if (!user) return null;
     setSubmitting(true);
     try {
+      const fullAddress = [
+        form.street,
+        form.entrance && `подъезд ${form.entrance}`,
+        form.flat && `кв. ${form.flat}`,
+        form.floor && `этаж ${form.floor}`,
+      ].filter(Boolean).join(", ");
+
       await set(ref(db, `users/${user.uid}`), {
         name: form.name,
         phone: form.phone,
         email: user.email || "",
-        address: form.address,
+        address: fullAddress,
         createdAt: Date.now(),
         authProvider: user.providerData[0]?.providerId || "unknown",
       });
@@ -2460,7 +2393,7 @@ function CartPage({ cart, setCart, toast, onOrderDone, user, onLogin }) {
         uid: user.uid,
         userName: form.name,
         phone: form.phone,
-        address: form.address,
+        address: fullAddress,
         comment: form.comment,
         payments: form.payment,
         status: "new",
@@ -2529,10 +2462,15 @@ function CartPage({ cart, setCart, toast, onOrderDone, user, onLogin }) {
       onLogin();
       return;
     }
-    if (!form.name || !form.address) {
+    if (!form.name || !form.street) {
       toast("Укажи имя и адрес доставки");
       return;
     }
+    if (!isPhoneOk(form.phone)) {
+      setPhoneError("Введите корректный номер телефона");
+      return;
+    }
+    setPhoneError("");
 
     await paymentService.process(form.payment, {
       total,
@@ -2578,7 +2516,10 @@ function CartPage({ cart, setCart, toast, onOrderDone, user, onLogin }) {
 
   if (cart.length === 0)
     return (
-      <div style={{ maxWidth: 1400, margin: "0 auto", padding: "60px 40px" }}>
+      <div
+        className="cart-page-wrap"
+        style={{ maxWidth: 1400, margin: "0 auto", padding: "60px 40px" }}
+      >
         <div
           style={{
             fontFamily: "Georgia,serif",
@@ -2612,7 +2553,10 @@ function CartPage({ cart, setCart, toast, onOrderDone, user, onLogin }) {
     );
 
   return (
-    <div style={{ maxWidth: 1400, margin: "0 auto", padding: "60px 40px" }}>
+    <div
+      className="cart-page-wrap"
+      style={{ maxWidth: 1400, margin: "0 auto", padding: "60px 40px" }}
+    >
       <div
         style={{
           display: "flex",
@@ -2626,6 +2570,7 @@ function CartPage({ cart, setCart, toast, onOrderDone, user, onLogin }) {
         }}
       >
         <div
+          className="cart-title"
           style={{
             fontFamily: "Georgia,serif",
             fontSize: 52,
@@ -2648,10 +2593,11 @@ function CartPage({ cart, setCart, toast, onOrderDone, user, onLogin }) {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "1fr 400px",
+          gridTemplateColumns: "minmax(0, 1fr) clamp(300px, 400px, 100%)",
           gap: 40,
           alignItems: "start",
         }}
+        className="cart-grid"
       >
         <div>
           {cart.map((item, idx) => (
@@ -2660,11 +2606,12 @@ function CartPage({ cart, setCart, toast, onOrderDone, user, onLogin }) {
               style={{
                 display: "grid",
                 gridTemplateColumns: "64px 1fr auto",
-                gap: 16,
+                gap: 12,
                 alignItems: "center",
                 borderBottom: "1px solid #e8ddd0",
                 padding: "18px 0",
               }}
+              className="cart-item-grid"
             >
               <div
                 style={{
@@ -2689,9 +2636,7 @@ function CartPage({ cart, setCart, toast, onOrderDone, user, onLogin }) {
                       height: "100%",
                       objectFit: "cover",
                     }}
-                    onError={(e) => {
-  e.currentTarget.style.display = "none";
-}}
+                    onError={(e) => ((e.target as HTMLImageElement).style.display = "none")}
                   />
                 ) : (
                   item.emoji
@@ -2778,6 +2723,7 @@ function CartPage({ cart, setCart, toast, onOrderDone, user, onLogin }) {
         </div>
 
         <div
+          className="checkout-panel"
           style={{
             background: "#fff",
             border: "1px solid #e8ddd0",
@@ -2846,30 +2792,85 @@ function CartPage({ cart, setCart, toast, onOrderDone, user, onLogin }) {
             Оформление
           </div>
 
-          {[
-            ["name", "Имя", "Ваше имя"],
-            ["phone", "Телефон", "+7 999 000-00-00"],
-            ["address", "Адрес доставки", "Улица, дом, квартира"],
-            ["comment", "Комментарий", "Без лука..."],
-          ].map(([k, l, p]) => (
-            <div
-              key={k}
+          {/* ── Имя ── */}
+          <div style={{ display:"flex", flexDirection:"column", gap:6, marginBottom:14 }}>
+            <label style={authLabelStyle}>Имя</label>
+            <input value={form.name} onChange={e => setForm(p => ({...p, name: e.target.value}))} placeholder="Ваше имя" style={authInputStyle} />
+          </div>
+
+          {/* ── Телефон ── */}
+          <div style={{ display:"flex", flexDirection:"column", gap:6, marginBottom:14 }}>
+            <label style={authLabelStyle}>Телефон</label>
+            <input
+              value={form.phone}
+              onChange={e => { if (e.target.value.length < 2) return; setForm(p => ({...p, phone: fmtPhone(e.target.value)})); setPhoneError(""); }}
+              placeholder="+7 777 000-00-00"
+              type="tel"
+              style={{ ...authInputStyle, borderColor: phoneError ? "#cc0000" : undefined } as React.CSSProperties}
+            />
+            {phoneError && <div style={{ fontSize:10, color:"#cc0000" }}>{phoneError}</div>}
+            {!phoneError && isPhoneOk(form.phone) && <div style={{ fontSize:10, color:"#22aa44" }}>✓ Номер верный</div>}
+          </div>
+
+          {/* ── Адрес ── */}
+          <div style={{ display:"flex", flexDirection:"column", gap:8, marginBottom:14 }}>
+            <label style={authLabelStyle}>Адрес доставки</label>
+
+            {/* Кнопка геолокации */}
+            <button
+              type="button"
+              onClick={handleGeolocate}
+              disabled={geoLoading}
               style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: 6,
-                marginBottom: 14,
+                display:"flex", alignItems:"center", justifyContent:"center", gap:8,
+                width:"100%", padding:"13px 16px", borderRadius:4, border:"none",
+                background: geoDone ? "#22aa44" : geoLoading ? "#999" : "#cc0000",
+                color:"#fff", cursor: geoLoading ? "default" : "pointer",
+                fontSize:12, fontWeight:700, fontFamily:"inherit", transition:"background .2s",
               }}
             >
-              <label style={authLabelStyle}>{l}</label>
-              <input
-                value={form[k]}
-                onChange={f(k)}
-                placeholder={p}
-                style={authInputStyle}
-              />
-            </div>
-          ))}
+              {geoLoading ? (
+                <><div style={{ width:14,height:14,border:"2px solid rgba(255,255,255,.3)",borderTopColor:"#fff",borderRadius:"50%",animation:"spin .8s linear infinite",flexShrink:0 }} /> Определяем адрес…</>
+              ) : geoDone ? <>✓ Адрес определён — проверьте ниже</>
+              : <>📍 Определить моё местоположение</>}
+            </button>
+
+            {geoError && <div style={{ fontSize:11, color:"#cc0000", background:"#fff0f0", border:"1px solid #ffcccc", borderRadius:4, padding:"8px 10px" }}>{geoError}</div>}
+
+            {/* Поле улицы */}
+            <input
+              value={form.street}
+              onChange={e => setForm(p => ({...p, street: e.target.value}))}
+              placeholder="Улица и дом"
+              style={authInputStyle}
+            />
+
+            {/* Подъезд / Квартира / Этаж — появляются когда улица заполнена */}
+            {form.street.length > 0 && (
+              <div style={{ background:"#fdf5f0", border:"1px solid #e8c8b8", borderRadius:6, padding:"12px 12px 8px" }}>
+                <div style={{ fontSize:9, letterSpacing:2, textTransform:"uppercase" as const, color:"#cc0000", fontWeight:700, marginBottom:8 }}>Уточните адрес</div>
+                <div style={{ display:"flex", gap:8 }}>
+                  {([["entrance","Подъезд","1"],["flat","Квартира","42"],["floor","Этаж","5"]] as [string,string,string][]).map(([key, label, ph]) => (
+                    <div key={key} style={{ flex:1, display:"flex", flexDirection:"column", gap:4 }}>
+                      <label style={{ fontSize:9, letterSpacing:1.5, textTransform:"uppercase" as const, color:"#8a6a50", fontWeight:700 }}>{label}</label>
+                      <input
+                        value={(form as any)[key]}
+                        onChange={e => setForm(p => ({...p, [key]: e.target.value}))}
+                        placeholder={ph}
+                        style={{ ...authInputStyle, textAlign:"center" as const, padding:"9px 6px" } as React.CSSProperties}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* ── Комментарий ── */}
+          <div style={{ display:"flex", flexDirection:"column", gap:6, marginBottom:14 }}>
+            <label style={authLabelStyle}>Комментарий</label>
+            <input value={form.comment} onChange={e => setForm(p => ({...p, comment: e.target.value}))} placeholder="Без лука..." style={authInputStyle} />
+          </div>
 
           {/* Способ оплаты */}
           <div
@@ -3086,9 +3087,9 @@ function OrdersPage({ user }) {
   );
   const [open, setOpen] = useState(null);
 
-  const orders: OrderItem[] = data
-    ? Object.entries(data as Record<string, any>)
-        .map(([id, o]) => ({ orderId: id, ...(o as Record<string, any>) } as OrderItem))
+  const orders = data
+    ? Object.entries(data)
+        .map(([id, o]: [string, any]) => ({ orderId: id, ...o } as OrderItem))
         .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
     : [];
 
@@ -3257,7 +3258,7 @@ function OrdersPage({ user }) {
                       </>
                     )}
                   </div>
-                  {(o.items?.dishes || []).map((d: any, i: number) => (
+                  {(o.items?.dishes || []).map((d, i) => (
                     <div
                       key={i}
                       style={{
@@ -3389,6 +3390,11 @@ export default function App() {
           .nav-logo-text { font-size: 18px !important; }
           .nav-subtitle { display: none !important; }
           .nav-bar { padding: 0 16px !important; height: 56px !important; }
+          .cart-grid { grid-template-columns: 1fr !important; gap: 24px !important; }
+          .cart-page-wrap { padding: 20px 16px 100px !important; }
+          .cart-title { font-size: 32px !important; }
+          .cart-item-grid { grid-template-columns: 52px 1fr auto !important; gap: 10px !important; }
+          .checkout-panel { position: static !important; }
         }
         @media (min-width: 641px) {
           .mobile-bottom-nav { display: none !important; }
